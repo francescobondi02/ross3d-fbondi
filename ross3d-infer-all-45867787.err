@@ -1,0 +1,7 @@
+Many modules are hidden in this stack. Use "module --show_hidden spider SOFTWARE" if you are not able to find the required software
++ bash scripts/3d/eval/eval_sqa3d.sh /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d uniform 32
+/cluster/home/fbondi/miniconda3/envs/ross3d/lib/python3.10/site-packages/transformers/utils/hub.py:127: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
++ bash scripts/3d/eval/eval_scanqa.sh /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d uniform 32
+/cluster/home/fbondi/miniconda3/envs/ross3d/lib/python3.10/site-packages/transformers/utils/hub.py:127: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(

@@ -11,6 +11,7 @@ import fasteners
 
 from transformers import AutoConfig
 import sys
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from ross3d.constants import IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
 from ross3d.conversation import conv_templates, SeparatorStyle
@@ -27,6 +28,8 @@ import re
 from PIL import Image
 import math
 
+torch.backends.cudnn.benchmark = True
+torch.backends.cudnn.deterministic = False
 
 def preprocess_qwen(sources, tokenizer: transformers.PreTrainedTokenizer, has_image: bool = False, max_len=2048, system_message: str = "You are a helpful assistant.") -> Dict:
     roles = {"human": "<|im_start|>user", "gpt": "<|im_start|>assistant"}
@@ -53,14 +56,14 @@ def preprocess_qwen(sources, tokenizer: transformers.PreTrainedTokenizer, has_im
         role = roles[sentence["from"]]
         if has_image and sentence["value"] is not None and "<image>" in sentence["value"]:
             num_image = len(re.findall(DEFAULT_IMAGE_TOKEN, sentence["value"]))
-            texts = sentence["value"].split('<image>')
-            _input_id = tokenizer(role).input_ids + nl_tokens 
-            for i,text in enumerate(texts):
-                _input_id += tokenizer(text).input_ids 
-                if i<len(texts)-1:
+            texts = sentence["value"].split("<image>")
+            _input_id = tokenizer(role).input_ids + nl_tokens
+            for i, text in enumerate(texts):
+                _input_id += tokenizer(text).input_ids
+                if i < len(texts) - 1:
                     _input_id += [IMAGE_TOKEN_INDEX] + nl_tokens
             _input_id += [im_end] + nl_tokens
-            assert sum([i==IMAGE_TOKEN_INDEX for i in _input_id])==num_image
+            assert sum([i == IMAGE_TOKEN_INDEX for i in _input_id]) == num_image
         else:
             if sentence["value"] is None:
                 _input_id = tokenizer(role).input_ids + nl_tokens
@@ -82,24 +85,28 @@ def preprocess_qwen(sources, tokenizer: transformers.PreTrainedTokenizer, has_im
     return input_ids
 
 
-@ray.remote(num_gpus=1)
+# @ray.remote(num_gpus=1)
 def eval_model(questions, args):
     # Model
     disable_torch_init()
     model_path = os.path.expanduser(args.model_path)
     model_name = get_model_name_from_path(model_path)
-    
+
     config = {}
     if args.lora_path is not None:
         config = AutoConfig.from_pretrained(args.lora_path)
         config = config.to_dict()
     elif args.overwrite_cfg:
-        config.update({
-            'tie_word_embeddings': False, 
-            'use_cache': True, 
-            "vocab_size": 151649,
-            "view_mask_ratio": 0.,
-        })
+        config.update(
+            {
+                "tie_word_embeddings": False,
+                "use_cache": True,
+                "vocab_size": 151649,
+                "view_mask_ratio": 0.0,
+                "vision_tower": "google/siglip-so400m-patch14-384",
+                "mm_vision_tower": "google/siglip-so400m-patch14-384",
+            }
+        )
 
     tokenizer, model, image_processor, context_len = load_pretrained_model(
         model_path,
@@ -111,27 +118,37 @@ def eval_model(questions, args):
     if args.lora_path is not None:
         from transformers import AutoTokenizer
         from peft import PeftModel
+
         tokenizer = AutoTokenizer.from_pretrained(args.lora_path)
         model.resize_token_embeddings(len(tokenizer))
 
         model = PeftModel.from_pretrained(model, args.lora_path, adapter_name="lora")
         model = model.merge_and_unload()
-        state_dict = torch.load(os.path.join(args.lora_path, 'non_lora_trainables.bin'))
+        state_dict = torch.load(os.path.join(args.lora_path, "non_lora_trainables.bin"))
         msg = model.load_state_dict(state_dict, strict=False)
-    
+
     answer_file = os.path.expanduser(args.answer_file)
     os.makedirs(os.path.dirname(answer_file), exist_ok=True)
-    ans_file = open(answer_file, "a")
-    file_lock = fasteners.InterProcessLock(ans_file)
+    # ans_file = open(answer_file, "a")
+    # file_lock = fasteners.InterProcessLock(ans_file)
+
+    answer_file = os.path.expanduser(args.answer_file)
+    os.makedirs(os.path.dirname(answer_file), exist_ok=True)
+
+    lock_path = answer_file + ".lock"
+    file_lock = fasteners.InterProcessLock(lock_path)
 
     video_processor = VideoProcessor(
         video_folder=args.video_folder,
         annotation_dir=args.embodiedscan_folder,
         frame_sampling_strategy=args.frame_sampling_strategy,
     )
-    
+
     n_correct = 0
-    for line in tqdm(questions):
+    processed_count = 0
+    for i, line in enumerate(tqdm(questions)):
+        if i % 10 == 0:
+            print(f"[{i}/{len(questions)}] {line['id']}", flush=True)
         idx = line["id"]
         question_type = line["metadata"]["question_type"]
         dataset_name = line["metadata"]["dataset"]
@@ -141,9 +158,9 @@ def eval_model(questions, args):
         qs = line["conversations"][0]["value"]
         cur_prompt = args.extra_prompt + qs
         if model.config.mm_use_im_start_end:
-            qs = DEFAULT_IM_START_TOKEN + DEFAULT_IMAGE_TOKEN + DEFAULT_IM_END_TOKEN + '\n' + qs
+            qs = DEFAULT_IM_START_TOKEN + DEFAULT_IMAGE_TOKEN + DEFAULT_IM_END_TOKEN + "\n" + qs
         else:
-            qs = DEFAULT_IMAGE_TOKEN + '\n' + qs
+            qs = DEFAULT_IMAGE_TOKEN + "\n" + qs
 
         args.conv_mode = "qwen_1_5"
 
@@ -152,7 +169,11 @@ def eval_model(questions, args):
         conv.append_message(conv.roles[1], None)
         prompt = conv.get_prompt()
 
-        input_ids = preprocess_qwen([line["conversations"][0],{'from': 'gpt','value': None}], tokenizer, has_image=True).cuda()
+        input_ids = preprocess_qwen(
+            [line["conversations"][0], {"from": "gpt", "value": None}],
+            tokenizer,
+            has_image=True
+        ).to(model.device)
         img_num = list(input_ids.squeeze()).count(IMAGE_TOKEN_INDEX)
 
         video_dict = video_processor.process_3d_video(
@@ -161,8 +182,11 @@ def eval_model(questions, args):
             force_sample=args.force_sample,
             frames_upbound=args.max_frame_num,
         )
+        if video_dict is None:
+            continue
         video_dict = merge_video_dict([video_dict])
-        image_tensors = video_dict.pop('images').half().to(model.device)
+        processed_count += 1
+        image_tensors = video_dict.pop("images").half().to(model.device)
         for k in video_dict:
             video_dict[k] = video_dict[k].half().to(model.device)
 
@@ -186,30 +210,38 @@ def eval_model(questions, args):
                 video_dict=video_dict,
             )
 
-        
         outputs = tokenizer.batch_decode(output_ids, skip_special_tokens=True)[0]
         outputs = outputs.strip()
         if outputs.endswith(stop_str):
-            outputs = outputs[:-len(stop_str)]
+            outputs = outputs[: -len(stop_str)]
         outputs = outputs.strip()
 
         # print(prompt.replace('\n', '\\n'))
         # print(outputs)
 
         with file_lock:
-            ans_file.write(json.dumps({
-                                    "dataset": dataset_name,
-                                    "video": video_id,
-                                    "sample_id": idx,
-                                    "prompt": cur_prompt,
-                                    "pred_response": outputs,
-                                    "gt_response": gt,
-                                    "model_id": model_name,
-                                    "question_type": question_type,
-                                    }) + "\n")
-            ans_file.flush()
+            with open(answer_file, "a") as ans_file:
+                ans_file.write(
+                    json.dumps(
+                        {
+                            "dataset": dataset_name,
+                            "video": video_id,
+                            "sample_id": idx,
+                            "prompt": cur_prompt,
+                            "pred_response": outputs,
+                            "gt_response": gt,
+                            "model_id": model_name,
+                            "question_type": question_type,
+                        }
+                    )
+                    + "\n"
+                )
+                ans_file.flush()
 
-    ans_file.close()
+                ans_file.close()
+    print(f"[INFO] Processed {processed_count}/{len(questions)} valid scenes.")
+    if processed_count == 0:
+        print("[WARNING] No valid scenes were processed — check your dataset paths or embodiedscan_infos.pkl.")
 
 
 if __name__ == "__main__":
@@ -223,8 +255,8 @@ if __name__ == "__main__":
     parser.add_argument("--answer-file", type=str, default="answer.jsonl")
     parser.add_argument("--conv-mode", type=str, default="llava_v1")
     parser.add_argument("--n_gpu", type=int, default=4)
-    parser.add_argument("--temperature", type=float, default=0.)
-    parser.add_argument("--top_p", type=float, default=0.)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--top_p", type=float, default=0.0)
     parser.add_argument("--top_k", type=int, default=1)
     parser.add_argument("--num_beams", type=int, default=1)
     parser.add_argument("--test_size", type=int, default=10000000)
@@ -239,13 +271,29 @@ if __name__ == "__main__":
     with open(os.path.expanduser(args.question_file)) as f:
         questions = json.load(f)
 
+    # Usa solo le scene che esistono realmente nel filesystem
+    scannet_posed_dir = "/cluster/project/cvg/data/scannet/posed_images"
+    available_scenes = set(os.listdir(scannet_posed_dir))
+    print(f"[INFO] Scene disponibili su disco: {len(available_scenes)}")
+
+    # Filtra le domande per scene realmente presenti
+    questions = [q for q in questions if q["video"].split("/")[-1] in available_scenes]
+    print(f"[INFO] Filtrate {len(questions)} domande su scene effettivamente presenti.")
+
     if os.path.exists(args.answer_file):
         print(f"The {args.answer_file} already exists!!!")
         exit()
-    
-    ray.init()
+
+    # Print something
+    print("Question file:", args.question_file)
+    print("Answer file:", args.answer_file)
+
+    """ray.init(local_mode=True)
     features = []
     for i in range(args.n_gpu):
-        features.append(eval_model.remote(questions[i::args.n_gpu], args))
+        features.append(eval_model.remote(questions[i :: args.n_gpu], args))
 
-    ray.get(features)
+    ray.get(features)"""
+
+    # Invece di usare Ray
+    eval_model(questions, args)

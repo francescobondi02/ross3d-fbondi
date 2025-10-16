@@ -55,7 +55,8 @@ dependencies = [
     "shortuuid",
     "fasteners",
     "megfile",
-    "matplotlib"
+    "matplotlib",
+    "open3d>=0.18,<0.19",
 ]
 
 [project.optional-dependencies]

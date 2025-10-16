@@ -1,0 +1,40 @@
+openjdk 11.0.20.1 2023-08-24
+OpenJDK Runtime Environment Temurin-11.0.20.1+1 (build 11.0.20.1+1)
+OpenJDK 64-Bit Server VM Temurin-11.0.20.1+1 (build 11.0.20.1+1, mixed mode)
+NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.
+
+==============================
+ Evaluation for SQA3D
+ Model checkpoint: /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d
+ Frame sampling:   
+ Max frames:       
+==============================
+[INFO] Scene disponibili su disco: 1513
+[INFO] Filtrate 3519 domande su scene effettivamente presenti.
+The /cluster/home/fbondi/ross3d/results/sqa3d.jsonl already exists!!!
+Evaluating results and saving to /cluster/home/fbondi/ross3d/results/sqa3d.csv
+all: 63.214525891055814
+refined: 65.43375924680565
+what: 56.32911392405063
+which: 55.319148936170215
+can: 73.38129496402878
+is: 76.79180887372013
+how: 62.365591397849464
+others: 59.84251968503938
+==============================
+ Evaluation for ScanQA
+ Model checkpoint: /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d
+ Frame sampling:   uniform
+ Max frames:       32
+==============================
+[INFO] Scene disponibili su disco: 1513
+[INFO] Filtrate 4675 domande su scene effettivamente presenti.
+The /cluster/home/fbondi/ross3d/results/scanqa.jsonl already exists!!!
+Evaluating results and saving to /cluster/home/fbondi/ross3d/results/scanqa.csv
+{'testlen': 8604, 'reflen': 9289, 'guess': [8604, 3929, 1786, 828], 'correct': [4616, 973, 263, 61]}
+ratio: 0.926256862956085
+count: 4675
+CIDER: 107.39518116218176
+BLEU: 49.54381208942728, 33.660621183449365, 24.883656024953023, 17.993536197499175
+Rouge: 50.64422311510622
+EM: 30.524064171122994

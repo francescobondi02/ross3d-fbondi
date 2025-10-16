@@ -1,0 +1,37 @@
+Sun Oct 12 00:20:03 2025       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 570.172.08             Driver Version: 570.172.08     CUDA Version: 12.8     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  Tesla V100-SXM2-32GB           On  |   00000000:85:00.0 Off |                    0 |
+| N/A   32C    P0             42W /  300W |       0MiB /  32768MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+==============================
+ Model checkpoint: /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d
+ Frame sampling:   
+ Max frames:       
+==============================
+[INFO] Scene disponibili su disco: 1513
+[INFO] Filtrate 3519 domande su scene effettivamente presenti.
+The /cluster/home/fbondi/ross3d/results/sqa3d.jsonl already exists!!!
+Evaluating results and saving to /cluster/home/fbondi/ross3d/results/sqa3d.csv
+all: 63.214525891055814
+refined: 65.43375924680565
+what: 56.32911392405063
+which: 55.319148936170215
+can: 73.38129496402878
+is: 76.79180887372013
+how: 62.365591397849464
+others: 59.84251968503938

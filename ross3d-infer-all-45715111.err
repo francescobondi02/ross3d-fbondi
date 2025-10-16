@@ -1,0 +1,17 @@
+Many modules are hidden in this stack. Use "module --show_hidden spider SOFTWARE" if you are not able to find the required software
++ bash scripts/3d/eval/eval_sqa3d.sh /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d uniform 32
+/cluster/home/fbondi/miniconda3/envs/ross3d/lib/python3.10/site-packages/transformers/utils/hub.py:127: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
++ bash scripts/3d/eval/eval_scanqa.sh /cluster/project/cvg/students/fbondi/checkpoints/llava-video-qwen2-7b-ross3d uniform 32
+/cluster/home/fbondi/miniconda3/envs/ross3d/lib/python3.10/site-packages/transformers/utils/hub.py:127: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+Traceback (most recent call last):
+  File "/cluster/home/fbondi/ross3d/ross3d/eval/eval_scanqa.py", line 88, in <module>
+    main(args)
+  File "/cluster/home/fbondi/ross3d/ross3d/eval/eval_scanqa.py", line 57, in main
+    meteor_score = meteor.compute_score(gts, res)
+  File "/cluster/home/fbondi/ross3d/ross3d/eval/caption_eval/meteor/meteor.py", line 38, in compute_score
+    stat = self._stat(res[i][0], gts[i])
+  File "/cluster/home/fbondi/ross3d/ross3d/eval/caption_eval/meteor/meteor.py", line 58, in _stat
+    self.meteor_p.stdin.flush()
+BrokenPipeError: [Errno 32] Broken pipe

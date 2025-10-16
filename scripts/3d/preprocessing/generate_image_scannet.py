@@ -9,6 +9,7 @@ from functools import partial
 import ray
 import imageio
 import numpy as np
+from tqdm import tqdm
 
 COMPRESSION_TYPE_COLOR = {-1: 'unknown', 0: 'raw', 1: 'png', 2: 'jpeg'}
 
@@ -193,18 +194,27 @@ def process_scenes(scans, args):
             output_dir=args.output_folder,
         )
 
+@ray.remote
+def process_scene_remote(idx, args):
+    os.makedirs(args.output_folder, exist_ok=True)
+    process_scene(
+        idx,
+        args.fast,
+        input_dir=args.dataset_folder,
+        output_dir=args.output_folder,
+    )
 
 if __name__ == '__main__':
     parser = ArgumentParser()
-    parser.add_argument('--dataset_folder', type=str, default="data/scannet/scans")
-    parser.add_argument('--output_folder', type=str, default="data/scannet/posed_images")
-    parser.add_argument('--nproc', type=int, default=8)
+    parser.add_argument('--dataset_folder', type=str, default="/cluster/project/cvg/data/scannet/scans")
+    parser.add_argument('--output_folder', type=str, default="/cluster/scratch/fbondi/raytmp")
+    parser.add_argument('--nproc', type=int, default=16)
     parser.add_argument('--fast', action='store_true')
     args = parser.parse_args()
 
     scans = os.listdir(args.dataset_folder)
     ray.init()
-
+    
     features = []
     for i in range(args.nproc):
         features.append(process_scenes.remote(scans[i::args.nproc], args))
